@@ -1,36 +1,18 @@
-
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-
-# Virtual environments
+﻿.venv/
+.venv312/
 venv/
-env/
-.venv/
-
-# Jupyter
+__pycache__/
+*.pyc
+.env
 .ipynb_checkpoints/
 
-# Model files
-*.h5
-*.keras
-*.pth
-*.pt
-*.onnx
+# Generated outputs and test data
+results/
+sample_data/
 
-# Datasets
-data/
-dataset/
-*.zip
-
-# Environment variables
+# Python environments
+.venv312/
+venv/
+__pycache__/
+*.pyc
 .env
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
