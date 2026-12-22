@@ -1,77 +1,99 @@
 
 import cv2
 import mediapipe as mp
-import os
+from pathlib import Path
 
-# Load the image
-image = cv2.imread("sample_data/test_face.jpeg")
+# Project directory
+BASE_DIR = Path(__file__).resolve().parent.parent
 
-if image is None:
-    print("Error: Image not found!")
-    exit()
 
-# Convert BGR to RGB
-rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+def detect_and_crop_faces(image_path, output_dir=None):
 
-# Initialize MediaPipe face detector
-mp_face_detection = mp.solutions.face_detection
+    image_path = Path(image_path)
 
-with mp_face_detection.FaceDetection(
-    model_selection=1,
-    min_detection_confidence=0.5
-) as face_detector:
+    if output_dir is None:
+        output_dir = BASE_DIR / "results"
 
-    # Detect faces
-    results = face_detector.process(rgb_image)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    if results.detections:
-        print("Number of faces detected:",
-              len(results.detections))
+    # Load image
+    image = cv2.imread(str(image_path))
 
-        os.makedirs("results", exist_ok=True)
+    if image is None:
+        raise ValueError(f"Could not load image: {image_path}")
 
-        height, width, _ = image.shape
+    original_image = image.copy()
 
-        for i, detection in enumerate(results.detections):
+    # Convert BGR to RGB
+    rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-            # Get face bounding box
-            bbox = detection.location_data.relative_bounding_box
+    # Initialize MediaPipe
+    mp_face_detection = mp.solutions.face_detection
 
-            x = int(bbox.xmin * width)
-            y = int(bbox.ymin * height)
-            w = int(bbox.width * width)
-            h = int(bbox.height * height)
+    cropped_faces = []
 
-            # Keep coordinates inside image boundaries
-            x1 = max(0, x)
-            y1 = max(0, y)
-            x2 = min(width, x + w)
-            y2 = min(height, y + h)
+    with mp_face_detection.FaceDetection(
+        model_selection=1,
+        min_detection_confidence=0.5
+    ) as face_detector:
 
-            # Draw rectangle around face
-            cv2.rectangle(
-                image,
-                (x1, y1),
-                (x2, y2),
-                (0, 255, 0),
-                2
-            )
+        results = face_detector.process(rgb_image)
 
-            # Crop the face from original image
-            face = image[y1:y2, x1:x2]
+        if results.detections:
 
-            if face.size > 0:
-                cv2.imwrite(
-                    f"results/face_{i+1}.jpg",
-                    face
+            height, width, _ = image.shape
+
+            print("Number of faces detected:",
+                  len(results.detections))
+
+            for i, detection in enumerate(results.detections):
+
+                bbox = detection.location_data.relative_bounding_box
+
+                # Calculate bounding box
+                x1 = max(0, int(bbox.xmin * width))
+                y1 = max(0, int(bbox.ymin * height))
+
+                x2 = min(
+                    width,
+                    int((bbox.xmin + bbox.width) * width)
                 )
 
-                print(f"Face {i+1} saved successfully!")
+                y2 = min(
+                    height,
+                    int((bbox.ymin + bbox.height) * height)
+                )
+                
 
-        # Display detected faces
-        cv2.imshow("Face Detection", image)
-        cv2.waitKey(0)
-        cv2.destroyAllWindows()
+                if x2 <= x1 or y2 <= y1:
+                    continue
 
-    else:
+                # Crop original face
+                face = original_image[y1:y2, x1:x2]
+
+                if face.size > 0:
+
+                    face_path = output_dir / f"face_{i+1}.jpg"
+
+                    cv2.imwrite(str(face_path), face)
+
+                    cropped_faces.append(face_path)
+
+                    print(f"Face {i+1} saved: {face_path}")
+
+    if not cropped_faces:
         print("No faces detected!")
+
+    return cropped_faces
+
+
+# Run independently for testing
+if __name__ == "__main__":
+
+    test_image = BASE_DIR / "sample_data" / "test_face.jpeg"
+
+    faces = detect_and_crop_faces(test_image)
+
+    print("\nTotal cropped faces:", len(faces))
+
